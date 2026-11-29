@@ -25,6 +25,7 @@
 */
 #define GOYA_TRACE_ID 5
 #include "..\common\hidmini.h"
+#include "..\common\hiddesc.h"
 
 #define GT_TAG 'hcTG'
 
@@ -138,117 +139,117 @@
 #define TOUCH_REPORT_LEN    (1 + NFINGERS * 6 + 1 + 2)  /* 34 bytes <= HIDMINI_MAX_REPORT (40) */
 
 #define FINGER_COLLECTION \
-    0x09, 0x22,                   /* Usage (Finger) */ \
-    0xA1, 0x02,                   /* Collection (Logical) */ \
-      0x09, 0x42,                 /*   Usage (Tip Switch) */ \
-      0x15, 0x00,                 /*   Logical Minimum (0) */ \
-      0x25, 0x01,                 /*   Logical Maximum (1) */ \
-      0x75, 0x01,                 /*   Report Size (1) */ \
-      0x95, 0x01,                 /*   Report Count (1) */ \
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */ \
-      0x09, 0x32,                 /*   Usage (In Range) */ \
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */ \
-      0x95, 0x06,                 /*   Report Count (6) */ \
-      0x81, 0x03,                 /*   Input (Const, Var, Abs) - pad to byte */ \
-      0x75, 0x08,                 /*   Report Size (8) */ \
-      0x09, 0x51,                 /*   Usage (Contact Identifier) */ \
-      0x95, 0x01,                 /*   Report Count (1) */ \
-      0x25, 0x7F,                 /*   Logical Maximum (127) */ \
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */ \
-      0x05, 0x01,                 /*   Usage Page (Generic Desktop) */ \
-      0x26, 0xFF, 0x03,           /*   Logical Maximum (1023) */ \
-      0x75, 0x10,                 /*   Report Size (16) */ \
-      0x55, 0x0E,                 /*   Unit Exponent (-2: 0.01 cm = 0.1 mm) */ \
-      0x65, 0x11,                 /*   Unit (SI Linear: Centimeter) */ \
-      0x09, 0x30,                 /*   Usage (X) */ \
-      0x35, 0x00,                 /*   Physical Minimum (0) */ \
-      0x46, 0x04, 0x06,           /*   Physical Maximum (1540 = 154.0 mm) */ \
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */ \
-      0x26, 0x57, 0x02,           /*   Logical Maximum (599) */ \
-      0x46, 0x84, 0x03,           /*   Physical Maximum (900 = 90.0 mm) */ \
-      0x09, 0x31,                 /*   Usage (Y) */ \
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */ \
-      0x05, 0x0D,                 /*   Usage Page (Digitizers) */ \
-    0xC0                          /* End Collection (Logical) */
+    HID_USAGE_1(HID_USAGE_FINGER), \
+    HID_COLLECTION(HID_COLLECTION_LOGICAL), \
+      HID_USAGE_1(HID_USAGE_TIP_SWITCH), \
+      HID_LOGICAL_MIN_1(0), \
+      HID_LOGICAL_MAX_1(1), \
+      HID_REPORT_SIZE(1), \
+      HID_REPORT_COUNT(1), \
+      HID_INPUT(HID_DATA_VAR_ABS), \
+      HID_USAGE_1(HID_USAGE_IN_RANGE), \
+      HID_INPUT(HID_DATA_VAR_ABS), \
+      HID_REPORT_COUNT(6), \
+      HID_INPUT(HID_CONST_VAR_ABS),         /* pad to byte */ \
+      HID_REPORT_SIZE(8), \
+      HID_USAGE_1(HID_USAGE_CONTACT_ID), \
+      HID_REPORT_COUNT(1), \
+      HID_LOGICAL_MAX_1(127), \
+      HID_INPUT(HID_DATA_VAR_ABS), \
+      HID_USAGE_PAGE(HID_PAGE_GENERIC_DESKTOP), \
+      HID_LOGICAL_MAX_2(SCR_MAX_X),         /* 1023 */ \
+      HID_REPORT_SIZE(16), \
+      HID_UNIT_EXP(0x0E),                   /* -2: 0.01 cm = 0.1 mm */ \
+      HID_UNIT_1(HID_UNIT_CENTIMETER), \
+      HID_USAGE_1(HID_USAGE_X), \
+      HID_PHYSICAL_MIN_1(0), \
+      HID_PHYSICAL_MAX_2(1540),             /* 154.0 mm */ \
+      HID_INPUT(HID_DATA_VAR_ABS), \
+      HID_LOGICAL_MAX_2(SCR_MAX_Y),         /* 599 */ \
+      HID_PHYSICAL_MAX_2(900),              /* 90.0 mm */ \
+      HID_USAGE_1(HID_USAGE_Y), \
+      HID_INPUT(HID_DATA_VAR_ABS), \
+      HID_USAGE_PAGE(HID_PAGE_DIGITIZERS), \
+    HID_END_COLLECTION()
 
 static const UCHAR gReportDesc[] = {
-    0x05, 0x0D,                   /* Usage Page (Digitizers) */
-    0x09, 0x04,                   /* Usage (Touch Screen) */
-    0xA1, 0x01,                   /* Collection (Application) */
-      0x85, REPORT_ID_TOUCH,      /*   Report ID (1) */
+    HID_USAGE_PAGE(HID_PAGE_DIGITIZERS),
+    HID_USAGE_1(HID_USAGE_TOUCH_SCREEN),
+    HID_COLLECTION(HID_COLLECTION_APPLICATION),
+      HID_REPORT_ID(REPORT_ID_TOUCH),
       FINGER_COLLECTION,
       FINGER_COLLECTION,
       FINGER_COLLECTION,
       FINGER_COLLECTION,
       FINGER_COLLECTION,
-      0x55, 0x00,                 /*   Unit Exponent (0) */
-      0x65, 0x00,                 /*   Unit (None) */
-      0x45, 0x00,                 /*   Physical Maximum (0) */
-      0x09, 0x54,                 /*   Usage (Contact Count) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x75, 0x08,                 /*   Report Size (8) */
-      0x25, NFINGERS,             /*   Logical Maximum (5) */
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
-      0x09, 0x56,                 /*   Usage (Scan Time) */
-      0x55, 0x0C,                 /*   Unit Exponent (-4: 100 us) */
-      0x66, 0x01, 0x10,           /*   Unit (Seconds) */
-      0x47, 0xFF, 0xFF, 0x00, 0x00, /* Physical Maximum (65535) */
-      0x27, 0xFF, 0xFF, 0x00, 0x00, /* Logical Maximum (65535) */
-      0x75, 0x10,                 /*   Report Size (16) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
-      0x85, REPORT_ID_MAX_COUNT,  /*   Report ID (2) */
-      0x55, 0x00,                 /*   Unit Exponent (0) */
-      0x65, 0x00,                 /*   Unit (None) */
-      0x45, 0x00,                 /*   Physical Maximum (0) */
-      0x09, 0x55,                 /*   Usage (Contact Count Maximum) */
-      0x75, 0x08,                 /*   Report Size (8) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x25, NFINGERS,             /*   Logical Maximum (5) */
-      0xB1, 0x02,                 /*   Feature (Data, Var, Abs) */
-    0xC0,                         /* End Collection (Application) */
+      HID_UNIT_EXP(0),
+      HID_UNIT_1(HID_UNIT_NONE),
+      HID_PHYSICAL_MAX_1(0),
+      HID_USAGE_1(HID_USAGE_CONTACT_COUNT),
+      HID_REPORT_COUNT(1),
+      HID_REPORT_SIZE(8),
+      HID_LOGICAL_MAX_1(NFINGERS),
+      HID_INPUT(HID_DATA_VAR_ABS),
+      HID_USAGE_1(HID_USAGE_SCAN_TIME),
+      HID_UNIT_EXP(0x0C),                   /* -4: 100 us */
+      HID_UNIT_2(HID_UNIT_SECONDS),
+      HID_PHYSICAL_MAX_4(65535),
+      HID_LOGICAL_MAX_4(65535),
+      HID_REPORT_SIZE(16),
+      HID_REPORT_COUNT(1),
+      HID_INPUT(HID_DATA_VAR_ABS),
+      HID_REPORT_ID(REPORT_ID_MAX_COUNT),
+      HID_UNIT_EXP(0),
+      HID_UNIT_1(HID_UNIT_NONE),
+      HID_PHYSICAL_MAX_1(0),
+      HID_USAGE_1(HID_USAGE_CONTACT_MAX),
+      HID_REPORT_SIZE(8),
+      HID_REPORT_COUNT(1),
+      HID_LOGICAL_MAX_1(NFINGERS),
+      HID_FEATURE(HID_DATA_VAR_ABS),
+    HID_END_COLLECTION(),
 
-    /* Consumer Control: Back capacitive key -> AC Back (0x0224) */
-    0x05, 0x0C,                   /* Usage Page (Consumer) */
-    0x09, 0x01,                   /* Usage (Consumer Control) */
-    0xA1, 0x01,                   /* Collection (Application) */
-      0x85, REPORT_ID_CONSUMER,   /*   Report ID (3) */
-      0x15, 0x00,                 /*   Logical Minimum (0) */
-      0x25, 0x01,                 /*   Logical Maximum (1) */
-      0x75, 0x01,                 /*   Report Size (1) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x0A, 0x24, 0x02,           /*   Usage (AC Back) */
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
-      0x75, 0x07,                 /*   Report Size (7) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x81, 0x03,                 /*   Input (Const, Var, Abs) */
-    0xC0,                         /* End Collection */
+    /* Consumer Control: Back capacitive key -> AC Back */
+    HID_USAGE_PAGE(HID_PAGE_CONSUMER),
+    HID_USAGE_1(HID_USAGE_CONSUMER_CONTROL),
+    HID_COLLECTION(HID_COLLECTION_APPLICATION),
+      HID_REPORT_ID(REPORT_ID_CONSUMER),
+      HID_LOGICAL_MIN_1(0),
+      HID_LOGICAL_MAX_1(1),
+      HID_REPORT_SIZE(1),
+      HID_REPORT_COUNT(1),
+      HID_USAGE_2(HID_USAGE_AC_BACK),
+      HID_INPUT(HID_DATA_VAR_ABS),
+      HID_REPORT_SIZE(7),
+      HID_REPORT_COUNT(1),
+      HID_INPUT(HID_CONST_VAR_ABS),
+    HID_END_COLLECTION(),
 
     /* Keyboard: Menu capacitive key -> Application / Context Menu (0x65) */
-    0x05, 0x01,                   /* Usage Page (Generic Desktop) */
-    0x09, 0x06,                   /* Usage (Keyboard) */
-    0xA1, 0x01,                   /* Collection (Application) */
-      0x85, REPORT_ID_KEYBOARD,   /*   Report ID (4) */
-      0x05, 0x07,                 /*   Usage Page (Keyboard/Keypad) */
-      0x19, 0xE0,                 /*   Usage Minimum (Left Control) */
-      0x29, 0xE7,                 /*   Usage Maximum (Right GUI) */
-      0x15, 0x00,                 /*   Logical Minimum (0) */
-      0x25, 0x01,                 /*   Logical Maximum (1) */
-      0x75, 0x01,                 /*   Report Size (1) */
-      0x95, 0x08,                 /*   Report Count (8) */
-      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
-      0x75, 0x08,                 /*   Report Size (8) */
-      0x95, 0x01,                 /*   Report Count (1) */
-      0x81, 0x03,                 /*   Input (Const, Var, Abs) */
-      0x75, 0x08,                 /*   Report Size (8) */
-      0x95, 0x06,                 /*   Report Count (6) */
-      0x15, 0x00,                 /*   Logical Minimum (0) */
-      0x25, 0x65,                 /*   Logical Maximum (101) */
-      0x05, 0x07,                 /*   Usage Page (Keyboard/Keypad) */
-      0x19, 0x00,                 /*   Usage Minimum (0) */
-      0x29, 0x65,                 /*   Usage Maximum (101) */
-      0x81, 0x00,                 /*   Input (Data, Array) */
-    0xC0                          /* End Collection */
+    HID_USAGE_PAGE(HID_PAGE_GENERIC_DESKTOP),
+    HID_USAGE_1(HID_USAGE_KEYBOARD),
+    HID_COLLECTION(HID_COLLECTION_APPLICATION),
+      HID_REPORT_ID(REPORT_ID_KEYBOARD),
+      HID_USAGE_PAGE(HID_PAGE_KEYBOARD),
+      HID_USAGE_MIN_1(0xE0),                /* Left Control */
+      HID_USAGE_MAX_1(0xE7),                /* Right GUI */
+      HID_LOGICAL_MIN_1(0),
+      HID_LOGICAL_MAX_1(1),
+      HID_REPORT_SIZE(1),
+      HID_REPORT_COUNT(8),
+      HID_INPUT(HID_DATA_VAR_ABS),
+      HID_REPORT_SIZE(8),
+      HID_REPORT_COUNT(1),
+      HID_INPUT(HID_CONST_VAR_ABS),
+      HID_REPORT_SIZE(8),
+      HID_REPORT_COUNT(6),
+      HID_LOGICAL_MIN_1(0),
+      HID_LOGICAL_MAX_1(0x65),
+      HID_USAGE_PAGE(HID_PAGE_KEYBOARD),
+      HID_USAGE_MIN_1(0),
+      HID_USAGE_MAX_1(0x65),
+      HID_INPUT(HID_DATA_ARRAY),
+    HID_END_COLLECTION()
 };
 
 typedef struct _GOYA_TOUCH {
