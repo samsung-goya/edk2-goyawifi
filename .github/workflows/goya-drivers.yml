@@ -49,7 +49,6 @@ jobs:
           if "${{ matrix.driver }}"=="goyagpu" (call WinRT\drivers\build-gpu-check.cmd && exit /b 0 || exit /b 1)
           set B=build-kmdf.cmd
           if "${{ matrix.driver }}"=="goyasdhc" set B=build-storport.cmd
-          if "${{ matrix.driver }}"=="goyatouch" set B=build-wdm.cmd
           if "${{ matrix.driver }}"=="goyabug" set B=build-wdm.cmd
           if "${{ matrix.driver }}"=="goyasdio" set B=build-wdm.cmd
           call WinRT\drivers\%B% ${{ matrix.driver }}
