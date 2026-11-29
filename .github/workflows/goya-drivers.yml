@@ -61,9 +61,12 @@ jobs:
           set DDK_INC_PATH=%KITS%\Include\10.0.19041.0
           set LIB=%KITS%\Lib\10.0.19041.0\km\arm;%LIB%
 
+          mkdir out
           pushd WinRT\HalExtMmpTimer
           call build.cmd w10 || exit /b 1
           popd
+          copy /y WinRT\HalExtMmpTimer\HalExtMmpTimer.dll out\ >nul || exit /b 1
+          copy /y WinRT\HalExtMmpTimer\HalExtMmpTimer.inf out\ >nul || exit /b 1
 
           call WinRT\drivers\build-gpu-check.cmd || exit /b 1
 
@@ -73,16 +76,14 @@ jobs:
             if "%%D"=="goyabug" set B=build-wdm.cmd
             if "%%D"=="goyasdio" set B=build-wdm.cmd
             call WinRT\drivers\!B! %%D || exit /b 1
+            copy /y WinRT\drivers\%%D\%%D.sys out\ >nul || exit /b 1
+            copy /y WinRT\drivers\%%D\%%D.inf out\ >nul || exit /b 1
           )
 
       - uses: actions/upload-artifact@v7
         with:
           name: goya-drivers-arm
-          path: |
-            WinRT/drivers/*/*.sys
-            WinRT/drivers/*/*.inf
-            WinRT/HalExtMmpTimer/HalExtMmpTimer.dll
-            WinRT/HalExtMmpTimer/HalExtMmpTimer.inf
+          path: out/*
           if-no-files-found: error
 
   simulators:
