@@ -63,6 +63,7 @@
 #define APBC_UART1                  (PXA988_APBC_BASE + 0x0000)
 #define APBC_GPIO                   (PXA988_APBC_BASE + 0x0008)
 #define APBC_TIMERS0                (PXA988_APBC_BASE + 0x0034)
+#define APBC_TWSI1                  (PXA988_APBC_BASE + 0x0060)
 #define PXA988_APBCP_BASE           0xD403B000
 #define APBCP_TWSI2                 (PXA988_APBCP_BASE + 0x0028)
 #define   APBC_APBCLK               BIT0
@@ -114,7 +115,18 @@
 #define MFPR_GPIO42                 0x0184
 #define MFPR_GPIO51                 0x01A8      // WLAN_PD (AF0)
 #define MFPR_GPIO84                 0x01FC      // WLAN_WU_HOST (AF0)
+#define MFPR_GPIO87                 0x0208      // TWSI1_SCL (AF5)
+#define MFPR_GPIO88                 0x020C      // TWSI1_SDA (AF5)
+#define MFPR_GPIO94                 0x0224      // TSP_INT (AF0)
 #define GOYAWIFI_WLAN_PD_GPIO       51          // high = module powered (Linux wifi-pwrseq reset-gpios, active low)
+#define GOYAWIFI_TOUCH_INT_GPIO     94          // active low
+#define   MFPR_EDGE_MASK            (BIT6 | BIT5 | BIT4)
+#define   MFPR_LPM_MASK             0x388
+#define   MFPR_LPM_FLOAT            0x288
+#define   MFPR_LPM_DRIVE_HIGH       0x308
+#define   MFPR_DS_MASK              (BIT12 | BIT11)
+#define   MFPR_DS_MEDIUM            BIT12
+#define   MFPR_PULL_NONE            0x0000
 #define   MFPR_PULL_MASK            (BIT15 | BIT14 | BIT13)
 #define   MFPR_PULL_UP              (BIT15 | BIT14)
 
@@ -124,6 +136,7 @@
 #define   APMU_WAKE_CLR_KPC         BIT3
 #define GOYAWIFI_SD_CD_GPIO         11          // active low
 
+#define PXA988_TWSI1_BASE           0xD4010800
 #define PXA988_TWSI2_BASE           0xD4037000
 #define PXA988_RTC_BR0              0xD4010014
 #define   RTC_BR0_RECOVERY          0x7265636F  // "reco"

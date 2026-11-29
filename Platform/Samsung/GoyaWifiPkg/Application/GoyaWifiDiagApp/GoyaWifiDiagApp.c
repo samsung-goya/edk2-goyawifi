@@ -53,10 +53,10 @@
 #define SDHCI_CAPS1          0x44
 #define SDHCI_HOST_CTRL2     0x3E
 
-#define KEY_COUNT  4
+#define KEY_COUNT  5
 
 //
-// Raw key levels: Vol Up GPIO1, Vol Down GPIO2, Home GPIO13 (active low),
+// Raw key levels: Vol Up GPIO1, Vol Down GPIO2, Home GPIO13, TSP_INT GPIO94 (active low),
 // Power = PMIC ONKEY (active high)
 //
 typedef struct {
@@ -65,10 +65,11 @@ typedef struct {
 } RAW_KEY;
 
 STATIC CONST RAW_KEY  mRawKeys[KEY_COUNT] = {
-  { L"Vol+",  1    },
-  { L"Vol-",  2    },
-  { L"Home",  13   },
-  { L"Power", 0xFF },
+  { L"Vol+",   1    },
+  { L"Vol-",   2    },
+  { L"Home",   13   },
+  { L"Power",  0xFF },
+  { L"TspInt", 94   },
 };
 
 STATIC
@@ -706,6 +707,41 @@ ColorTest (
 
 STATIC
 VOID
+ShowKeyRegs (
+  VOID
+  )
+{
+  UINT32  ApbcGpio = MmioRead32 (APBC_GPIO);
+  UINT8   PmicSts  = 0;
+
+  Pm822Read (PM822_I2C_ADDR, PM800_STATUS_1, &PmicSts);
+  Print (
+    L"Regs  APBC_GPIO=%08x APBC_KPC=%08x APBC_TWSI1=%08x PMIC_STS1=%02x\n",
+    ApbcGpio,
+    MmioRead32 (APBC_KPC),
+    MmioRead32 (APBC_TWSI1),
+    PmicSts
+    );
+  Print (
+    L"      MFPR1=%08x MFPR2=%08x MFPR13=%08x MFPR94=%08x\n",
+    MmioRead32 (PXA988_MFPR_BASE + MFPR_GPIO1),
+    MmioRead32 (PXA988_MFPR_BASE + MFPR_GPIO2),
+    MmioRead32 (PXA988_MFPR_BASE + MFPR_GPIO13),
+    MmioRead32 (PXA988_MFPR_BASE + MFPR_GPIO94)
+    );
+  if ((ApbcGpio & (APBC_APBCLK | APBC_FNCLK)) == (APBC_APBCLK | APBC_FNCLK)) {
+    Print (
+      L"      GPIO_GPDR0=%08x GPIO_GPLR0=%08x\n",
+      MmioRead32 (GPIO_BANK (0) + GPIO_GPDR),
+      MmioRead32 (GPIO_BANK (0) + GPIO_GPLR)
+      );
+  } else {
+    Print (L"      GPIO clock off, bank 0 registers not read\n");
+  }
+}
+
+STATIC
+VOID
 KeyTest (
   VOID
   )
@@ -716,7 +752,9 @@ KeyTest (
   UINTN          I;
   UINTN          Idle = 0;
 
-  Print (L"Key test: raw levels on the left, UEFI key events below. Power twice = exit.\n\n");
+  Print (L"Key test: raw levels on the left, UEFI key events below. Power/Back twice = exit.\n\n");
+  ShowKeyRegs ();
+  Print (L"\n");
   gST->ConIn->Reset (gST->ConIn, FALSE);
 
   for ( ; ; ) {
@@ -746,7 +784,9 @@ KeyTest (
       } else if (Key.ScanCode == SCAN_DOWN) {
         Name = L"Vol- (Down)";
       } else if (Key.ScanCode == SCAN_ESC) {
-        Name = L"Power (Esc)";
+        Name = L"Power/Back (Esc)";
+      } else if (Key.ScanCode == SCAN_F2) {
+        Name = L"Menu (F2)";
       } else if (Key.UnicodeChar == CHAR_CARRIAGE_RETURN) {
         Name = L"Home (Enter)";
       }

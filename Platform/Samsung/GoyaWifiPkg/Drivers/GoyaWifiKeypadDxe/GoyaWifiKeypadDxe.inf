@@ -1,6 +1,6 @@
 ## @file
-#  Simple Text Input on the goyawifi hardware keys:
-#  Volume Up = Up, Volume Down = Down, Home / Power = Enter.
+#  Simple Text Input on the goyawifi hardware and capacitive keys:
+#  Volume Up = Up, Volume Down = Down, Home = Enter, Power / Back = Esc, Menu = F2.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
@@ -15,6 +15,8 @@
 
 [Sources]
   GoyaWifiKeypadDxe.c
+  TouchKeys.c
+  TouchKeys.h
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -22,20 +24,24 @@
   Silicon/Marvell/Pxa988Pkg/Pxa988Pkg.dec
 
 [LibraryClasses]
+  BaseLib
   BaseMemoryLib
   DebugLib
   IoLib
   Pm822Lib
+  TimerLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
 
 [Protocols]
   gEfiSimpleTextInProtocolGuid
+  gEfiSimpleTextInputExProtocolGuid
   gEfiDevicePathProtocolGuid
 
 [Guids]
   gEfiConsoleInDeviceGuid
   gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
 
 [Depex]
   TRUE
