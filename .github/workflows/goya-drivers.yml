@@ -87,7 +87,7 @@ jobs:
             if "%%D"=="goyasdio" set B=build-wdm.cmd
             call WinRT\drivers\!B! %%D || exit /b 1
             copy /y WinRT\drivers\%%D\%%D.sys out\ >nul || exit /b 1
-            copy /y WinRT\drivers\%%D\%%D.inf out\ >nul || exit /b 1
+            if exist WinRT\drivers\%%D\%%D.inf copy /y WinRT\drivers\%%D\%%D.inf out\ >nul || exit /b 1
           )
 
       - uses: actions/upload-artifact@v7
