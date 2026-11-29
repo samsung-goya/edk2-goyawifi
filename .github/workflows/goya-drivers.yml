@@ -48,6 +48,16 @@ jobs:
             Write-Host "MSVC ARM tools restored from cache"
           }
 
+      - name: Cache Windows 10 19041 SDK + WDK (ARM32)
+        uses: actions/cache@v6
+        with:
+          path: |
+            C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0
+            C:\Program Files (x86)\Windows Kits\10\Include\wdf
+            C:\Program Files (x86)\Windows Kits\10\Lib\10.0.19041.0\km\arm
+            C:\Program Files (x86)\Windows Kits\10\Lib\wdf\kmdf\arm
+          key: wdk-19041-arm-${{ runner.os }}
+
       - name: Install Windows SDK + WDK 10.0.19041 (retrying, no Chocolatey)
         shell: pwsh
         run: ./.github/scripts/install-wdk.ps1
@@ -110,7 +120,7 @@ jobs:
           bash WinRT/goyacmp/build.sh
           llvm-objdump -d --triple=thumbv7-windows WinRT/goyacmp/out/goyacmp.exe | grep -qE '\b(sdiv|udiv)\b' && { echo 'hardware divide in a Cortex-A9 binary'; exit 1; } || true
           mkdir -p tools-out && cp WinRT/goyaosk/out/goyaosk.exe WinRT/goyacmp/out/goyacmp.exe tools-out/   # one flat folder for the signer
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: goyaosk-arm
           path: tools-out/*.exe
@@ -130,7 +140,7 @@ jobs:
           git init -q /tmp/vendor && git -C /tmp/vendor fetch -q --depth 1 https://github.com/samsung-goya/android_vendor_samsung_goyawifi be834799df3fba23d85cbb6f14a2a43e328dbaf6 && git -C /tmp/vendor checkout -q FETCH_HEAD
       - name: Build the goyawifi package
         run: python3 tools/make-goyawifi-pkg.py /tmp/mwls97 /tmp/vendor/proprietary/vendor/firmware/mrvl/sd8777_uapsta.bin wifi-out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: goyawifi-arm
           path: wifi-out/*
@@ -142,8 +152,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
         with:
           pattern: '*-arm'
           path: pkg
@@ -153,7 +163,7 @@ jobs:
         run: |
           ./tools/sign-goya-drivers.ps1 -Dir pkg
           Get-ChildItem pkg | Format-Table Name, Length
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: goya-drivers-signed
           path: pkg/*
