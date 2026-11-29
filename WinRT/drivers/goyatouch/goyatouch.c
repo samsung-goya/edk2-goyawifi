@@ -102,6 +102,8 @@
 #define BIT_MUST_ZERO     (1u << 13)
 #define BIT_ICON_EVENT    (1u << 15)
 #define Z_BUTTONS         4        /* DT linux,keycodes: 4 entries (menu/back touch keys) */
+#define ICON_MENU_BIT     0x02
+#define ICON_BACK_BIT     0x04
 
 /* touch interrupt line TSP_INT = GPIO94 (bank 2 bit 30), active low; used as "data ready" when polling */
 #define GPIO_PHYS        0xD4019000ULL
@@ -131,6 +133,8 @@
 
 #define REPORT_ID_TOUCH     1
 #define REPORT_ID_MAX_COUNT 2
+#define REPORT_ID_CONSUMER  3
+#define REPORT_ID_KEYBOARD  4
 #define TOUCH_REPORT_LEN    (1 + NFINGERS * 6 + 1 + 2)  /* 34 bytes <= HIDMINI_MAX_REPORT (40) */
 
 #define FINGER_COLLECTION \
@@ -202,7 +206,49 @@ static const UCHAR gReportDesc[] = {
       0x95, 0x01,                 /*   Report Count (1) */
       0x25, NFINGERS,             /*   Logical Maximum (5) */
       0xB1, 0x02,                 /*   Feature (Data, Var, Abs) */
-    0xC0                          /* End Collection (Application) */
+    0xC0,                         /* End Collection (Application) */
+
+    /* Consumer Control: Back capacitive key -> AC Back (0x0224) */
+    0x05, 0x0C,                   /* Usage Page (Consumer) */
+    0x09, 0x01,                   /* Usage (Consumer Control) */
+    0xA1, 0x01,                   /* Collection (Application) */
+      0x85, REPORT_ID_CONSUMER,   /*   Report ID (3) */
+      0x15, 0x00,                 /*   Logical Minimum (0) */
+      0x25, 0x01,                 /*   Logical Maximum (1) */
+      0x75, 0x01,                 /*   Report Size (1) */
+      0x95, 0x01,                 /*   Report Count (1) */
+      0x0A, 0x24, 0x02,           /*   Usage (AC Back) */
+      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
+      0x75, 0x07,                 /*   Report Size (7) */
+      0x95, 0x01,                 /*   Report Count (1) */
+      0x81, 0x03,                 /*   Input (Const, Var, Abs) */
+    0xC0,                         /* End Collection */
+
+    /* Keyboard: Menu capacitive key -> Application / Context Menu (0x65) */
+    0x05, 0x01,                   /* Usage Page (Generic Desktop) */
+    0x09, 0x06,                   /* Usage (Keyboard) */
+    0xA1, 0x01,                   /* Collection (Application) */
+      0x85, REPORT_ID_KEYBOARD,   /*   Report ID (4) */
+      0x05, 0x07,                 /*   Usage Page (Keyboard/Keypad) */
+      0x19, 0xE0,                 /*   Usage Minimum (Left Control) */
+      0x29, 0xE7,                 /*   Usage Maximum (Right GUI) */
+      0x15, 0x00,                 /*   Logical Minimum (0) */
+      0x25, 0x01,                 /*   Logical Maximum (1) */
+      0x75, 0x01,                 /*   Report Size (1) */
+      0x95, 0x08,                 /*   Report Count (8) */
+      0x81, 0x02,                 /*   Input (Data, Var, Abs) */
+      0x75, 0x08,                 /*   Report Size (8) */
+      0x95, 0x01,                 /*   Report Count (1) */
+      0x81, 0x03,                 /*   Input (Const, Var, Abs) */
+      0x75, 0x08,                 /*   Report Size (8) */
+      0x95, 0x06,                 /*   Report Count (6) */
+      0x15, 0x00,                 /*   Logical Minimum (0) */
+      0x25, 0x65,                 /*   Logical Maximum (101) */
+      0x05, 0x07,                 /*   Usage Page (Keyboard/Keypad) */
+      0x19, 0x00,                 /*   Usage Minimum (0) */
+      0x29, 0x65,                 /*   Usage Maximum (101) */
+      0x81, 0x00,                 /*   Input (Data, Array) */
+    0xC0                          /* End Collection */
 };
 
 typedef struct _GOYA_TOUCH {
@@ -213,6 +259,8 @@ typedef struct _GOYA_TOUCH {
     KEVENT         StopEvent;
     BOOLEAN        Initialized;
     BOOLEAN        AnyDown;         /* at least one finger currently down */
+    BOOLEAN        LastMenu;        /* last capacitive Menu key state */
+    BOOLEAN        LastBack;        /* last capacitive Back key state */
     BOOLEAN        WasDown[NFINGERS];
     USHORT         LastX[NFINGERS];
     USHORT         LastY[NFINGERS];
@@ -616,10 +664,30 @@ static VOID EmitReport(GOYA_TOUCH *E, const BOOLEAN *NowDown, const USHORT *CurX
     }
 }
 
+static VOID ReportKeys(GOYA_TOUCH *E, BOOLEAN Menu, BOOLEAN Back)
+{
+    if (Back != E->LastBack) {
+        UCHAR r[2];
+        r[0] = REPORT_ID_CONSUMER;
+        r[1] = Back ? 0x01 : 0x00;
+        HidMiniReport(E->Device, r, sizeof(r));
+        E->LastBack = Back;
+    }
+    if (Menu != E->LastMenu) {
+        UCHAR r[9];
+        RtlZeroMemory(r, sizeof(r));
+        r[0] = REPORT_ID_KEYBOARD;
+        r[3] = Menu ? 0x65 : 0x00;          /* Keyboard Application (VK_APPS) */
+        HidMiniReport(E->Device, r, sizeof(r));
+        E->LastMenu = Menu;
+    }
+}
+
 static VOID ReleaseAllFingers(GOYA_TOUCH *E)
 {
     BOOLEAN none[NFINGERS] = { FALSE };
     EmitReport(E, none, NULL, NULL);
+    ReportKeys(E, FALSE, FALSE);
 }
 
 static NTSTATUS TouchGetFeature(PVOID Ctx, UCHAR ReportId, PUCHAR Buf, ULONG Len, PULONG Written)
@@ -683,8 +751,10 @@ static VOID PollOnce(GOYA_TOUCH *E)
     gLastSub = raw[4 + 5];
     if (status == 0xFFFF || (status & BIT_MUST_ZERO)) { ZCmd(E, Z_CLEAR_INT); return; }
     if (status & BIT_ICON_EVENT) {
-        USHORT icon;
-        ZReadU16(E, Z_ICON_STATUS, &icon);
+        USHORT icon = 0;
+        if (NT_SUCCESS(ZReadU16(E, Z_ICON_STATUS, &icon))) {
+            ReportKeys(E, (BOOLEAN)((icon & ICON_MENU_BIT) != 0), (BOOLEAN)((icon & ICON_BACK_BIT) != 0));
+        }
     }
 
     if (status & BIT_PT_EXIST) {
