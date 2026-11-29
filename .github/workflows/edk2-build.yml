@@ -1,0 +1,64 @@
+name: Build goyawifi EDK2
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: true
+        default: 'RELEASE'
+        type: choice
+        options:
+          - RELEASE
+          - DEBUG
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabi \
+            g++-arm-linux-gnueabi \
+            uuid-dev \
+            python3 \
+            build-essential
+
+          # Verify active version (should be 13.x)
+          arm-linux-gnueabi-gcc --version
+
+      - name: Cache EDK2 workspace / build artifacts
+        uses: actions/cache@v6
+        with:
+          path: |
+            Build/
+            Conf/
+          key: edk2-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            edk2-${{ runner.os }}-
+
+      - name: Run build script
+        run: |
+          chmod +x ./build.sh
+          if [ "${{ inputs.build_type }}" = "DEBUG" ]; then
+            ./build.sh
+          else
+            ./build.sh RELEASE
+          fi
+
+      - name: Upload boot image artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: goyawifi-uefi-${{ inputs.build_type }}
+          path: |
+            out/goyawifi-uefi-boot.img
+            out/goyawifi-uefi-boot.img.tar.md5
+          if-no-files-found: error

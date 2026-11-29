@@ -16,8 +16,12 @@ if [ ! -d "$EDK2/BaseTools" ]; then
   git -C "$EDK2" submodule update --init --depth 1
 fi
 
-if command -v arm-linux-gnueabi-gcc >/dev/null; then
+if [ -n "${GCC_ARM_PREFIX:-}" ]; then
+  export GCC_ARM_PREFIX
+elif command -v arm-linux-gnueabi-gcc >/dev/null; then
   export GCC_ARM_PREFIX=arm-linux-gnueabi-
+elif command -v arm-linux-gnu-gcc >/dev/null; then
+  export GCC_ARM_PREFIX=arm-linux-gnu-
 else
   export GCC_ARM_PREFIX=arm-linux-gnueabihf-
 fi
@@ -26,7 +30,7 @@ export WORKSPACE=$HERE/workspace
 export PACKAGES_PATH=$EDK2:$HERE
 mkdir -p "$WORKSPACE"
 
-make -C "$EDK2/BaseTools" -j"$(nproc)" >/dev/null
+make -C "$EDK2/BaseTools" EXTRA_OPTFLAGS="-Wno-error" -j"$(nproc)" >/dev/null
 set +u
 set --            # edksetup.sh parses the caller's positional arguments
 # shellcheck disable=SC1091
