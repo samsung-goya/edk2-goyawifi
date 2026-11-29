@@ -290,12 +290,14 @@
   MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
   EmbeddedPkg/RealTimeClockRuntimeDxe/RealTimeClockRuntimeDxe.inf
   MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
+  MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResourceTableDxe.inf
   Platform/Samsung/GoyaWifiPkg/Drivers/GoyaWifiAcpiDxe/GoyaWifiAcpiDxe.inf
   Platform/Samsung/GoyaWifiPkg/Drivers/WinKernelFixupDxe/WinKernelFixupDxe.inf
   MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
   Platform/Samsung/GoyaWifiPkg/Drivers/GoyaWifiSmbiosDxe/GoyaWifiSmbiosDxe.inf
   MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.inf
   MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
+  Platform/Samsung/GoyaWifiPkg/Drivers/GoyaWifiLogoDxe/GoyaWifiLogoDxe.inf
 
   #
   # Console

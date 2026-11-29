@@ -1,0 +1,8 @@
+// /** @file
+// goyawifi Platform Logo image definition file.
+//
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//
+// **/
+
+#image IMG_LOGO Logo.bmp
