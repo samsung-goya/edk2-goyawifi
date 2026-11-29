@@ -15,58 +15,80 @@ on:
 jobs:
   build:
     runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        driver: [goyagpio, goyai2c, goyatouch, goyakeys, goyapinmux, goyasdhc, goyabug, goyagpu, goyasdio, goyabatt]
-        dir: [WinRT/drivers]
-        include:
-          - driver: HalExtMmpTimer
-            dir: WinRT
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - name: Locate Visual Studio and MSVC version
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $vsVer = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationVersion
+          $vcVer = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").Trim()
+          "VSINSTALL=$vs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "VSVER=$vsVer" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "VCTOOLSVER=$vcVer" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Cache MSVC ARM (ARM32) build tools
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.VSINSTALL }}\VC\Tools\MSVC\${{ env.VCTOOLSVER }}\bin\Hostx86\arm
+            ${{ env.VSINSTALL }}\VC\Tools\MSVC\${{ env.VCTOOLSVER }}\lib\arm
+            ${{ env.VSINSTALL }}\VC\Auxiliary\Build
+          key: msvc-arm-${{ runner.os }}-${{ env.VSVER }}-${{ env.VCTOOLSVER }}
 
       - name: Add MSVC ARM (ARM32) build tools to Visual Studio
         shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          Start-Process -Wait -FilePath "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" `
-            -ArgumentList "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.VC.Tools.ARM --quiet --norestart --noUpdateInstaller"
-          "VSINSTALL=$vs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $armCl = "$env:VSINSTALL\VC\Tools\MSVC\$env:VCTOOLSVER\bin\Hostx86\arm\cl.exe"
+          if (-not (Test-Path $armCl)) {
+            Start-Process -Wait -FilePath "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" `
+              -ArgumentList "modify --installPath `"$env:VSINSTALL`" --add Microsoft.VisualStudio.Component.VC.Tools.ARM --quiet --norestart --noUpdateInstaller"
+          } else {
+            Write-Host "MSVC ARM tools restored from cache"
+          }
 
       - name: Install Windows SDK + WDK 10.0.19041 (retrying, no Chocolatey)
         shell: pwsh
         run: ./.github/scripts/install-wdk.ps1
 
-      - name: Build ${{ matrix.driver }}.sys (ARM)
+      - name: Build all Goya drivers and HalExtMmpTimer (ARM)
         shell: cmd
         run: |
-          call "%VSINSTALL%\VC\Auxiliary\Build\vcvarsall.bat" x86_arm
+          setlocal EnableDelayedExpansion
+          call "%VSINSTALL%\VC\Auxiliary\Build\vcvarsall.bat" x86_arm || exit /b 1
           set KITS=%ProgramFiles(x86)%\Windows Kits\10
           set DDK_INC_PATH=%KITS%\Include\10.0.19041.0
           set LIB=%KITS%\Lib\10.0.19041.0\km\arm;%LIB%
-          if "${{ matrix.driver }}"=="HalExtMmpTimer" (cd WinRT\HalExtMmpTimer && call build.cmd w10 && exit /b 0)
-          if "${{ matrix.driver }}"=="goyagpu" (call WinRT\drivers\build-gpu-check.cmd && exit /b 0 || exit /b 1)
-          set B=build-kmdf.cmd
-          if "${{ matrix.driver }}"=="goyasdhc" set B=build-storport.cmd
-          if "${{ matrix.driver }}"=="goyabug" set B=build-wdm.cmd
-          if "${{ matrix.driver }}"=="goyasdio" set B=build-wdm.cmd
-          call WinRT\drivers\%B% ${{ matrix.driver }}
 
-      - uses: actions/upload-artifact@v4
-        if: matrix.driver != 'goyagpu'
+          pushd WinRT\HalExtMmpTimer
+          call build.cmd w10 || exit /b 1
+          popd
+
+          call WinRT\drivers\build-gpu-check.cmd || exit /b 1
+
+          for %%D in (goyagpio goyai2c goyatouch goyakeys goyapinmux goyasdhc goyabug goyasdio goyabatt) do (
+            set B=build-kmdf.cmd
+            if "%%D"=="goyasdhc" set B=build-storport.cmd
+            if "%%D"=="goyabug" set B=build-wdm.cmd
+            if "%%D"=="goyasdio" set B=build-wdm.cmd
+            call WinRT\drivers\!B! %%D || exit /b 1
+          )
+
+      - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.driver }}-arm
+          name: goya-drivers-arm
           path: |
-            ${{ matrix.dir }}/${{ matrix.driver }}/${{ matrix.driver }}.sys
-            ${{ matrix.dir }}/${{ matrix.driver }}/${{ matrix.driver }}.dll
-            ${{ matrix.dir }}/${{ matrix.driver }}/${{ matrix.driver }}.inf
+            WinRT/drivers/*/*.sys
+            WinRT/drivers/*/*.inf
+            WinRT/HalExtMmpTimer/HalExtMmpTimer.dll
+            WinRT/HalExtMmpTimer/HalExtMmpTimer.inf
           if-no-files-found: error
 
   simulators:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: goyasdhc core against the simulated SD host
         run: cc -O1 -Wall -o sdsim tools/sdsim/sim.c && timeout 300 ./sdsim | tail -5
       - name: goyabatt core against the simulated charger, MUIC and PMIC
@@ -75,7 +97,7 @@ jobs:
   goyaosk:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Toolchain (clang, lld, llvm-dlltool, mingw-w64 headers)
         run: sudo apt-get update -q && sudo apt-get install -y -q clang lld llvm mingw-w64-common
       - name: Build goyaosk.exe (ARM32 Thumb-2, no CRT)
@@ -98,7 +120,7 @@ jobs:
     # sd8777 firmware, fetched at pinned commits and checked by SHA-256 in make-goyawifi-pkg.py
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: SDIO core simulator test
         run: cc -O1 -Wall -o /tmp/sdiosim tools/sdiosim/sim.c && /tmp/sdiosim
       - name: Fetch the Marvell driver and the 8777 firmware
